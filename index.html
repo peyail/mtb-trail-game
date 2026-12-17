@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>মাউন্টেন বাইক ট্রেইল রাইডার - MTB Trail Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Hind Siliguri', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #020617;
+    }
+
+    #bg-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
+      transition: transform 0.25s ease-out, filter 0.25s ease-out;
+    }
+
+    .video-boost-effect {
+      transform: scale(1.06);
+      filter: contrast(1.08) saturate(1.15);
+    }
+
+    .video-turn-left {
+      transform: scale(1.04) rotate(-1.5deg);
+    }
+
+    .video-turn-right {
+      transform: scale(1.04) rotate(1.5deg);
+    }
+
+    @keyframes pulsePrompt {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    @keyframes pulsePrompt {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .animate-prompt {
+      animation: pulsePrompt 0.65s infinite ease-in-out;
+    }
+
+    @keyframes heartBreak {
+      0% { transform: scale(1); }
+      30% { transform: scale(1.4) rotate(-15deg); }
+      60% { transform: scale(0.8) rotate(15deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    .heart-lost-anim {
+      animation: heartBreak 0.45s ease-out;
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-10px, 6px); }
+      40% { transform: translate(10px, -6px); }
+      60% { transform: translate(-8px, -4px); }
+      80% { transform: translate(8px, 4px); }
+    }
+
+    .shake-container {
+      animation: screenShake 0.35s ease-in-out;
+    }
+
+    .game-btn {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s ease;
+    }
+
+    .game-btn:active, .game-btn.active-key {
+      transform: translateY(4px) scale(0.96);
+      filter: brightness(1.15);
+    }
+
+    /* Custom Scrollbar for Video Analysis Modal */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="relative w-full h-screen flex flex-col justify-between overflow-hidden bg-slate-950 text-white">
+
+  <!-- Fullscreen Background Video Container -->
+  <div id="game-viewport" class="relative flex-1 w-full h-full overflow-hidden bg-slate-950">
+    <!-- User's Uploaded Video as Fullscreen Background -->
+    <video
+      id="bg-video"
+      src="One of my favourite trail ___sahikomtb _mountainbiking _mtb _fyppageシ゚ _reels(MP4).mp4"
+      playsinline
+      preload="auto"
+    ></video>
+
+    <!-- Subtle Dark Vignette for Better HUD & Prompt Readability -->
+    <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/65 via-transparent to-slate-950/80 z-[1]"></div>
+
+    <!-- Damage Red Flash Overlay -->
+    <div id="damage-flash" class="pointer-events-none absolute inset-0 bg-red-600/0 transition-colors duration-200 z-10"></div>
+
+    <!-- Top HUD Bar -->
+    <header class="absolute top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-col gap-2 pointer-events-none">
+      <div class="flex items-center justify-between gap-2 max-w-4xl mx-auto w-full">
+        <!-- 3 Hearts (লাইফ) -->
+        <div class="pointer-events-auto flex items-center gap-1.5 bg-slate-900/80 backdrop-blur-md border border-white/15 px-3.5 py-2 rounded-2xl shadow-lg">
+          <span class="text-xs sm:text-sm font-semibold text-slate-300 mr-1">হার্ট:</span>
+          <div id="hearts-container" class="flex items-center gap-1 text-xl sm:text-2xl">
+            <span id="heart-1" class="transition-all duration-300">❤️</span>
+            <span id="heart-2" class="transition-all duration-300">❤️</span>
+            <span id="heart-3" class="transition-all duration-300">❤️</span>
+          </div>
+        </div>
+
+        <!-- Video Timer & Score -->
+        <div class="flex flex-col items-center bg-slate-900/80 backdrop-blur-md border border-white/15 px-4 py-1.5 rounded-2xl shadow-lg">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+            <span id="timer-display" class="text-base sm:text-lg font-bold tracking-wider text-amber-300">0:00 / 0:46</span>
+            <span class="text-xs sm:text-sm font-bold text-emerald-300 bg-emerald-950/80 px-2 py-0.5 rounded-lg border border-emerald-500/30">
+              স্কোর: <span id="score-display">0</span>
+            </span>
+          </div>
+          <span id="phase-subtitle" class="text-[11px] sm:text-xs text-slate-200 font-medium truncate max-w-[180px] sm:max-w-[300px]">
+            পাহাড়ি ট্রেইল শুরু
+          </span>
+        </div>
+
+        <!-- Video Picker Fallback, Analysis & Audio Buttons -->
+        <div class="pointer-events-auto flex items-center gap-1.5">
+          <label for="video-file-input" title="অন্য ভিডিও বা ডিভাইস থেকে ভিডিও লোড করুন" class="bg-slate-900/80 hover:bg-slate-800 backdrop-blur-md border border-white/15 p-2.5 rounded-2xl shadow-lg text-sm font-semibold text-amber-300 flex items-center gap-1 cursor-pointer">
+            <span>📁</span>
+            <span class="hidden md:inline">ভিডিও</span>
+          </label>
+          <input id="video-file-input" type="file" accept="video/*" class="hidden" />
+
+          <button id="analysis-btn" title="ভিডিও বিশ্লেষণ দেখুন" class="bg-slate-900/80 hover:bg-slate-800 backdrop-blur-md border border-white/15 p-2.5 rounded-2xl shadow-lg text-sm font-semibold text-sky-300 flex items-center gap-1 cursor-pointer">
+            <span>📋</span>
+            <span class="hidden sm:inline">বিশ্লেষণ</span>
+          </button>
+
+          <button id="mute-btn" title="ভিডিও সাউন্ড চালু/বন্ধ" class="bg-slate-900/80 hover:bg-slate-800 backdrop-blur-md border border-white/15 p-2.5 rounded-2xl shadow-lg text-base cursor-pointer">
+            🔊
+          </button>
+        </div>
+      </div>
+
+      <!-- Video Timeline Progress Bar -->
+      <div class="max-w-4xl mx-auto w-full bg-slate-900/75 backdrop-blur-sm border border-white/10 p-1.5 rounded-xl shadow">
+        <div class="relative w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="timeline-segments" class="absolute inset-0 flex w-full h-full opacity-50"></div>
+          <div id="timeline-progress" class="relative h-full bg-gradient-to-r from-amber-400 via-orange-500 to-emerald-400 rounded-full transition-all duration-75" style="width: 0%;"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Center Action Prompt / Cue Indicator -->
+    <div id="action-cue-wrapper" class="pointer-events-none absolute top-28 sm:top-32 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center w-full px-4">
+      <div id="action-cue-box" class="hidden flex-col items-center bg-slate-900/80 backdrop-blur-md border-2 border-amber-400/90 px-5 py-2.5 rounded-3xl shadow-2xl animate-prompt">
+        <span id="cue-badge" class="text-[11px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-300 mb-0.5">
+          এখনই চাপুন!
+        </span>
+        <div id="cue-main-text" class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2 drop-shadow">
+          ⚡ গতি দিন!
+        </div>
+        <!-- Timing Window Bar -->
+        <div class="w-44 sm:w-56 h-2 bg-slate-800 rounded-full overflow-hidden mt-1.5 border border-white/15">
+          <div id="cue-timer-bar" class="h-full bg-emerald-400 transition-all duration-75" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Feedback Toast (Success / Missed Heart) -->
+      <div id="feedback-toast" class="mt-2 opacity-0 transition-opacity duration-200 px-4 py-1 rounded-full text-sm sm:text-base font-bold shadow-lg bg-slate-900/90 border border-white/15">
+        চমৎকার! +১০০
+      </div>
+    </div>
+
+    <!-- Bottom 3 Control Buttons (বাম, গতি, ডান) -->
+    <div class="absolute bottom-0 left-0 right-0 z-20 p-3 sm:p-5 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent">
+      <div class="max-w-xl mx-auto grid grid-cols-3 gap-3 sm:gap-4">
+        <!-- Button 1: বাম (Left) -->
+        <button id="btn-left" class="game-btn flex flex-col items-center justify-center py-3.5 sm:py-4 px-2 rounded-2xl bg-gradient-to-b from-sky-500/95 to-blue-700/95 backdrop-blur-sm border-b-4 border-blue-900 shadow-lg shadow-blue-950/60 text-white cursor-pointer">
+          <span class="text-2xl sm:text-3xl leading-none mb-1">◀</span>
+          <span class="text-base sm:text-lg font-bold">বাম</span>
+          <span class="text-[10px] text-sky-200 hidden sm:inline">[◀ বা A]</span>
+        </button>
+
+        <!-- Button 2: গতি (Speed / Boost) -->
+        <button id="btn-speed" class="game-btn flex flex-col items-center justify-center py-3.5 sm:py-4 px-2 rounded-2xl bg-gradient-to-b from-amber-400/95 via-orange-500/95 to-red-600/95 backdrop-blur-sm border-b-4 border-red-900 shadow-lg shadow-orange-950/60 text-white cursor-pointer">
+          <span class="text-2xl sm:text-3xl leading-none mb-1">⚡</span>
+          <span class="text-base sm:text-lg font-bold">গতি</span>
+          <span class="text-[10px] text-amber-100 hidden sm:inline">[▲ বা Space]</span>
+        </button>
+
+        <!-- Button 3: ডান (Right) -->
+        <button id="btn-right" class="game-btn flex flex-col items-center justify-center py-3.5 sm:py-4 px-2 rounded-2xl bg-gradient-to-b from-emerald-500/95 to-teal-700/95 backdrop-blur-sm border-b-4 border-teal-900 shadow-lg shadow-teal-950/60 text-white cursor-pointer">
+          <span class="text-2xl sm:text-3xl leading-none mb-1">▶</span>
+          <span class="text-base sm:text-lg font-bold">ডান</span>
+          <span class="text-[10px] text-emerald-200 hidden sm:inline">[▶ বা D]</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Start Overlay Screen -->
+    <div id="start-overlay" class="absolute inset-0 z-30 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="max-w-md w-full bg-slate-900/95 border border-white/15 rounded-3xl p-6 sm:p-7 shadow-2xl text-center">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 text-3xl shadow-lg mb-3">
+          🚵‍♂️
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white mb-1">মাউন্টেন বাইক ট্রেইল রাইডার</h1>
+        <p class="text-sm text-amber-300 font-medium mb-4">আপনার ভিডিওটিই ব্যাকগ্রাউন্ডে চলবে এবং প্রতিটি বাঁকে বাটন চাপতে হবে</p>
+
+        <!-- Video Status / Fallback Picker Box -->
+        <div id="video-status-box" class="mb-4 p-2.5 rounded-2xl bg-slate-800/90 border border-white/10 text-xs flex items-center justify-between gap-2">
+          <span id="video-status-text" class="text-emerald-300 font-medium text-left">
+            🎬 ব্যাকগ্রাউন্ড ভিডিও প্রস্তুত হচ্ছে...
+          </span>
+          <label for="video-file-input" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold cursor-pointer">
+            ভিডিও বাছাই করুন 📁
+          </label>
+        </div>
+
+        <div class="bg-slate-800/80 border border-white/10 rounded-2xl p-3.5 text-left text-xs sm:text-sm text-slate-200 space-y-2 mb-5">
+          <div class="flex items-start gap-2">
+            <span>❤️</span>
+            <span>আপনার মোট <strong>৩টি হার্ট</strong> থাকবে।</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <span>🎮</span>
+            <span>নিচের <strong>বাম</strong>, <strong>গতি</strong> ও <strong>ডান</strong> বাটন ব্যবহার করে ভিডিওর সাথে তাল মিলিয়ে খেলুন।</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <span>⚠️</span>
+            <span>ভিডিওর যে সময়ে <strong>গতি</strong> দিচ্ছে বা <strong>বামে/ডানে</strong> ঘুরছে, ঠিক সেই সময়ে বাটনে চাপ না দিলে <strong>১টি হার্ট কমে যাবে!</strong></span>
+          </div>
+          <div class="flex items-start gap-2">
+            <span>🔄</span>
+            <span>৩টি হার্ট শেষ হয়ে গেলে ভিডিও ও গেম আবার একদম প্রথম (0:00) থেকে শুরু হবে।</span>
+          </div>
+        </div>
+
+        <button id="start-game-btn" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-emerald-500 hover:brightness-110 text-slate-950 font-extrabold text-lg shadow-xl transition transform active:scale-95 cursor-pointer">
+          খেলা শুরু করুন 🚵‍♂️
+        </button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay Screen (3 Hearts Lost) -->
+    <div id="gameover-overlay" class="hidden absolute inset-0 z-30 bg-red-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="max-w-md w-full bg-slate-900/95 border-2 border-red-500/60 rounded-3xl p-6 sm:p-7 shadow-2xl text-center">
+        <div class="text-5xl mb-3">💔</div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-red-400 mb-1">সবগুলো হার্ট শেষ!</h2>
+        <p id="gameover-reason" class="text-sm sm:text-base text-slate-200 mb-4">
+          সঠিক সময়ে বাটন চাপতে না পারায় আপনি ৩টি হার্টই হারিয়েছেন।
+        </p>
+
+        <div class="bg-slate-800/80 rounded-2xl p-3 mb-5 border border-white/10">
+          <div class="text-xs text-slate-400">অতিক্রান্ত সময়</div>
+          <div id="gameover-time" class="text-xl font-bold text-amber-300">0:18 / 0:46</div>
+          <div id="auto-restart-text" class="text-xs text-emerald-400 mt-1 font-medium">
+            আবার প্রথম থেকে শুরু হচ্ছে...
+          </div>
+        </div>
+
+        <button id="restart-now-btn" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 hover:brightness-110 text-white font-extrabold text-lg shadow-xl transition transform active:scale-95 cursor-pointer">
+          আবার শুরু করুন 🔄
+        </button>
+      </div>
+    </div>
+
+    <!-- Victory Overlay Screen (46s Completed) -->
+    <div id="victory-overlay" class="hidden absolute inset-0 z-30 bg-emerald-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="max-w-md w-full bg-slate-900/95 border-2 border-emerald-400/60 rounded-3xl p-6 sm:p-7 shadow-2xl text-center">
+        <div class="text-5xl mb-3">🏆</div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mb-1">অভিনন্দন! রাইড সম্পন্ন!</h2>
+        <p class="text-sm sm:text-base text-slate-200 mb-4">
+          আপনি ৪৬ সেকেন্ডের পুরো পাহাড়ি ট্রেইল ভিডিওটি সফলভাবে শেষ করেছেন!
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 bg-slate-800/80 rounded-2xl p-3.5 mb-5 border border-white/10">
+          <div>
+            <div class="text-xs text-slate-400">অবশিষ্ট হার্ট</div>
+            <div id="victory-hearts" class="text-xl font-bold text-rose-400">❤️❤️❤️</div>
+          </div>
+          <div>
+            <div class="text-xs text-slate-400">মোট স্কোর</div>
+            <div id="victory-score" class="text-xl font-bold text-amber-300">1200</div>
+          </div>
+        </div>
+
+        <button id="play-again-btn" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-extrabold text-lg shadow-xl transition transform active:scale-95 cursor-pointer">
+          আবার খেলুন 🚵‍♂️
+        </button>
+      </div>
+    </div>
+
+    <!-- Video Analysis Modal -->
+    <div id="analysis-modal" class="hidden absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="max-w-lg w-full bg-slate-900 border border-white/15 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col max-h-[85vh]">
+        <div class="flex items-center justify-between pb-3 border-b border-white/10">
+          <h3 class="text-lg sm:text-xl font-bold text-amber-300 flex items-center gap-2">
+            <span>🎥</span> ভিডিও বিশ্লেষণ (০:০০ - ০:৪৬)
+          </h3>
+          <button id="close-analysis-btn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">
+            বন্ধ করুন ✕
+          </button>
+        </div>
+
+        <div id="analysis-list" class="overflow-y-auto py-3 space-y-2 text-xs sm:text-sm pr-1">
+          <!-- Populated dynamically via JS from TRACK_TIMELINE -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. ভিডিও বিশ্লেষণ ডাটা (46.18s Downhill MTB Video Timeline Analysis)
+     * ============================================================================
+     */
+    const DEFAULT_DURATION = 46.18;
+
+    const TRACK_TIMELINE = [
+      {
+        start: 0.0,
+        end: 4.0,
+        action: 'speed',
+        label: '⚡ গতি দিন!',
+        desc: 'সবুজ পাহাড়ি সরু পথে দ্রুত গতিতে শুরু',
+        color: '#f59e0b'
+      },
+      {
+        start: 4.0,
+        end: 6.5,
+        action: 'left',
+        label: '◀ বামে যান!',
+        desc: 'উঁচু ঢিবির ওপর উঠে বাম দিকে তীক্ষ্ণ বাঁক',
+        color: '#3b82f6'
+      },
+      {
+        start: 6.5,
+        end: 11.0,
+        action: 'speed',
+        label: '⚡ গতি দিন!',
+        desc: 'পাহাড়ের চূড়া ধরে সোজা পথে দ্রুত গতি',
+        color: '#f59e0b'
+      },
+      {
+        start: 11.0,
+        end: 15.0,
+        action: 'pause',
+        label: '✋ বিশ্রাম (কোনো বাটন নয়)',
+        desc: 'রাইডার থেমে ডান হাত নেড়ে পাহাড়ের দৃশ্য দেখছেন',
+        color: '#94a3b8'
+      },
+      {
+        start: 15.0,
+        end: 17.5,
+        action: 'left',
+        label: '◀ বামে যান!',
+        desc: 'খাড়া গিরিপথে নামার আগে বাম দিকে বাঁক',
+        color: '#3b82f6'
+      },
+      {
+        start: 17.5,
+        end: 21.8,
+        action: 'speed',
+        label: '⚡ গতি দিন!',
+        desc: 'পাথুরে ও খাঁজকাটা খাড়া ঢাল বেয়ে প্রচণ্ড গতিতে নিচে নামা',
+        color: '#f59e0b'
+      },
+      {
+        start: 21.8,
+        end: 25.5,
+        action: 'left',
+        label: '◀ বামে যান!',
+        desc: 'পাহাড়ের গা ঘেঁষে বাম দিকে বাঁক নেওয়া',
+        color: '#3b82f6'
+      },
+      {
+        start: 25.5,
+        end: 29.0,
+        action: 'speed',
+        label: '⚡ গতি দিন!',
+        desc: 'সবুজ ঝোপঝাড়ের মাঝ দিয়ে সরু পথে গতি',
+        color: '#f59e0b'
+      },
+      {
+        start: 29.0,
+        end: 32.5,
+        action: 'right',
+        label: '▶ ডানে যান!',
+        desc: 'বাঁকানো মাটির ট্রেইলে ডান দিকে মোড়',
+        color: '#10b981'
+      },
+      {
+        start: 32.5,
+        end: 36.5,
+        action: 'left',
+        label: '◀ বামে যান!',
+        desc: 'গাছের নিচে দাঁড়ানো অন্য সাইক্লিস্টকে পাশ কাটিয়ে বামে মোড়',
+        color: '#3b82f6'
+      },
+      {
+        start: 36.5,
+        end: 39.8,
+        action: 'right',
+        label: '▶ ডানে যান!',
+        desc: 'বনের বড় বড় গাছের ফাঁক দিয়ে ডান দিকে বাঁক',
+        color: '#10b981'
+      },
+      {
+        start: 39.8,
+        end: 42.8,
+        action: 'left',
+        label: '◀ বামে যান!',
+        desc: 'গাছের গুঁড়ির পাশ কাটিয়ে বাম দিকে বাঁক',
+        color: '#3b82f6'
+      },
+      {
+        start: 42.8,
+        end: 46.5,
+        action: 'speed',
+        label: '⚡ শেষ গতি দিন!',
+        desc: 'খোলা সবুজ মাঠে ফিনিশিং লাইনের দিকে চূড়ান্ত স্প্রিন্ট',
+        color: '#f59e0b'
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. Web Audio API Synthesizer (বাটন ও হার্ট সাউন্ড ইফেক্ট)
+     * ============================================================================
+     */
+    class SoundEffects {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, type, duration, vol = 0.15, slideTo = null) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+          }
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      playSuccess() {
+        this.playTone(523.25, 'sine', 0.12, 0.16, 783.99);
+      }
+
+      playSteer() {
+        this.playTone(220, 'triangle', 0.14, 0.12, 160);
+      }
+
+      playBoost() {
+        this.playTone(150, 'sawtooth', 0.22, 0.12, 360);
+      }
+
+      playLoseHeart() {
+        this.playTone(190, 'sawtooth', 0.35, 0.25, 65);
+      }
+
+      playVictory() {
+        this.playTone(523.25, 'triangle', 0.15, 0.18);
+        setTimeout(() => this.playTone(659.25, 'triangle', 0.15, 0.18), 140);
+        setTimeout(() => this.playTone(783.99, 'triangle', 0.35, 0.2), 280);
+      }
+    }
+
+    const sfx = new SoundEffects();
+
+    /**
+     * ============================================================================
+     * 3. গেমের স্টেট ও DOM রেফারেন্স
+     * ============================================================================
+     */
+    const bgVideo = document.getElementById('bg-video');
+    const gameViewport = document.getElementById('game-viewport');
+
+    const state = {
+      status: 'start', // 'start' | 'playing' | 'gameover' | 'victory'
+      hearts: 3,
+      score: 0,
+      currentSegmentIndex: -1,
+      segmentCompleted: false,
+      segmentFailed: false,
+      fallbackTimer: null,
+      fallbackElapsed: 0,
+      usingFallbackClock: false,
+      autoRestartTimer: null,
+      autoRestartCountdown: 2
+    };
+
+    const heartsEls = [
+      document.getElementById('heart-1'),
+      document.getElementById('heart-2'),
+      document.getElementById('heart-3')
+    ];
+    const timerDisplay = document.getElementById('timer-display');
+    const scoreDisplay = document.getElementById('score-display');
+    const phaseSubtitle = document.getElementById('phase-subtitle');
+    const timelineProgress = document.getElementById('timeline-progress');
+    const timelineSegmentsEl = document.getElementById('timeline-segments');
+    const actionCueBox = document.getElementById('action-cue-box');
+    const cueBadge = document.getElementById('cue-badge');
+    const cueMainText = document.getElementById('cue-main-text');
+    const cueTimerBar = document.getElementById('cue-timer-bar');
+    const feedbackToast = document.getElementById('feedback-toast');
+    const damageFlash = document.getElementById('damage-flash');
+
+    const startOverlay = document.getElementById('start-overlay');
+    const gameoverOverlay = document.getElementById('gameover-overlay');
+    const victoryOverlay = document.getElementById('victory-overlay');
+    const analysisModal = document.getElementById('analysis-modal');
+    const videoStatusText = document.getElementById('video-status-text');
+
+    /**
+     * ============================================================================
+     * 4. ভিডিও লোডিং এবং ফলব্যাক ফাইল পিকার হ্যান্ডলার
+     * ============================================================================
+     */
+    bgVideo.addEventListener('loadedmetadata', () => {
+      videoStatusText.textContent = '✅ ব্যাকগ্রাউন্ড ভিডিও লোড হয়েছে! খেলার জন্য প্রস্তুত';
+      videoStatusText.className = 'text-emerald-300 font-medium text-left';
+      state.usingFallbackClock = false;
+    });
+
+    bgVideo.addEventListener('error', () => {
+      videoStatusText.textContent = '⚠️ ব্রাউজার সিকিউরিটির কারণে সরাসরি ভিডিও পাওয়া যায়নি—ডানপাশের বাটন থেকে ভিডিওটি সিলেক্ট করুন';
+      videoStatusText.className = 'text-amber-300 font-medium text-left';
+    });
+
+    document.getElementById('video-file-input').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const objectUrl = URL.createObjectURL(file);
+      bgVideo.src = objectUrl;
+      bgVideo.load();
+      state.usingFallbackClock = false;
+      videoStatusText.textContent = `✅ লোড হয়েছে: ${file.name}`;
+      videoStatusText.className = 'text-emerald-300 font-medium text-left truncate max-w-[220px]';
+
+      if (state.status === 'playing') {
+        bgVideo.currentTime = 0;
+        bgVideo.play().catch(() => {});
+      }
+    });
+
+    function getTotalDuration() {
+      return (bgVideo.duration && isFinite(bgVideo.duration) && bgVideo.duration > 5)
+        ? bgVideo.duration
+        : DEFAULT_DURATION;
+    }
+
+    function getCurrentVideoTime() {
+      if (!state.usingFallbackClock && !bgVideo.paused) {
+        return bgVideo.currentTime;
+      }
+      return state.usingFallbackClock ? state.fallbackElapsed : bgVideo.currentTime;
+    }
+
+    /**
+     * ============================================================================
+     * 5. UI ও টাইমলাইন ইনিশিয়ালাইজেশন
+     * ============================================================================
+     */
+    function buildTimelineUI() {
+      timelineSegmentsEl.innerHTML = '';
+      TRACK_TIMELINE.forEach(seg => {
+        const widthPct = ((seg.end - seg.start) / DEFAULT_DURATION) * 100;
+        const div = document.createElement('div');
+        div.style.width = `${widthPct}%`;
+        div.style.backgroundColor = seg.color;
+        div.className = 'h-full border-r border-slate-950/40';
+        timelineSegmentsEl.appendChild(div);
+      });
+
+      const analysisList = document.getElementById('analysis-list');
+      analysisList.innerHTML = '';
+      TRACK_TIMELINE.forEach(seg => {
+        const badgeColor =
+          seg.action === 'speed' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
+          seg.action === 'left' ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' :
+          seg.action === 'right' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
+          'bg-slate-700/40 text-slate-300 border-slate-500/40';
+
+        const actionName =
+          seg.action === 'speed' ? '⚡ গতি (Speed)' :
+          seg.action === 'left' ? '◀ বাম (Left)' :
+          seg.action === 'right' ? '▶ ডান (Right)' :
+          '✋ বিশ্রাম / থামা';
+
+        const item = document.createElement('div');
+        item.className = 'p-3 rounded-2xl bg-slate-800/80 border border-white/10 flex items-center justify-between gap-3';
+        item.innerHTML = `
+          <div>
+            <div class="text-xs font-bold text-slate-400">সময়: ${formatTime(seg.start)} - ${formatTime(seg.end)}</div>
+            <div class="text-slate-100 font-medium mt-0.5">${seg.desc}</div>
+          </div>
+          <span class="shrink-0 px-2.5 py-1 rounded-xl border text-xs font-bold ${badgeColor}">
+            ${actionName}
+          </span>
+        `;
+        analysisList.appendChild(item);
+      });
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `0:${s < 10 ? '0' + s : s}`;
+    }
+
+    function updateHeartsUI(lostIndex = -1) {
+      heartsEls.forEach((el, idx) => {
+        if (idx < state.hearts) {
+          el.textContent = '❤️';
+          el.classList.remove('opacity-35');
+        } else {
+          el.textContent = '🖤';
+          el.classList.add('opacity-35');
+          if (idx === lostIndex) {
+            el.classList.remove('heart-lost-anim');
+            void el.offsetWidth;
+            el.classList.add('heart-lost-anim');
+          }
+        }
+      });
+    }
+
+    let toastTimeout = null;
+    function showToast(text, type = 'success') {
+      feedbackToast.textContent = text;
+      feedbackToast.className =
+        'mt-2 transition-opacity duration-200 px-4 py-1 rounded-full text-sm sm:text-base font-bold shadow-lg border ' +
+        (type === 'success'
+          ? 'bg-emerald-950/90 text-emerald-300 border-emerald-400/50 opacity-100'
+          : type === 'warn'
+          ? 'bg-amber-950/90 text-amber-300 border-amber-400/50 opacity-100'
+          : 'bg-red-950/90 text-red-300 border-red-400/60 opacity-100');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        feedbackToast.classList.remove('opacity-100');
+        feedbackToast.classList.add('opacity-0');
+      }, 1100);
+    }
+
+    /**
+     * ============================================================================
+     * 6. গেম কন্ট্রোল ও হার্ট লজিক (Synced with Background Video)
+     * ============================================================================
+     */
+    function startGame() {
+      sfx.init();
+      clearInterval(state.autoRestartTimer);
+      clearInterval(state.fallbackTimer);
+
+      state.status = 'playing';
+      state.hearts = 3;
+      state.score = 0;
+      state.currentSegmentIndex = -1;
+      state.segmentCompleted = false;
+      state.segmentFailed = false;
+      state.fallbackElapsed = 0;
+
+      scoreDisplay.textContent = '0';
+      updateHeartsUI();
+      startOverlay.classList.add('hidden');
+      gameoverOverlay.classList.add('hidden');
+      victoryOverlay.classList.add('hidden');
+      analysisModal.classList.add('hidden');
+
+      // Reset and play background video from 0:00
+      try {
+        bgVideo.currentTime = 0;
+        const playPromise = bgVideo.play();
+        if (playPromise !== undefined) {
+          playPromise
+            .then(() => {
+              state.usingFallbackClock = false;
+            })
+            .catch(() => {
+              startFallbackClock();
+            });
+        }
+      } catch (err) {
+        startFallbackClock();
+      }
+    }
+
+    function startFallbackClock() {
+      state.usingFallbackClock = true;
+      state.fallbackElapsed = 0;
+      clearInterval(state.fallbackTimer);
+      state.fallbackTimer = setInterval(() => {
+        if (state.status === 'playing') {
+          state.fallbackElapsed += 0.1;
+          if (state.fallbackElapsed >= DEFAULT_DURATION) {
+            clearInterval(state.fallbackTimer);
+            triggerVictory();
+          }
+        }
+      }, 100);
+    }
+
+    function loseOneHeart(reasonText) {
+      if (state.status !== 'playing') return;
+
+      state.hearts = Math.max(0, state.hearts - 1);
+      sfx.playLoseHeart();
+      updateHeartsUI(state.hearts);
+
+      // Screen shake & red flash
+      gameViewport.classList.remove('shake-container');
+      void gameViewport.offsetWidth;
+      gameViewport.classList.add('shake-container');
+
+      damageFlash.classList.remove('bg-red-600/0');
+      damageFlash.classList.add('bg-red-600/45');
+      setTimeout(() => {
+        damageFlash.classList.remove('bg-red-600/45');
+        damageFlash.classList.add('bg-red-600/0');
+      }, 240);
+
+      showToast(`💔 ১টি হার্ট কমে গেল! (${reasonText})`, 'error');
+
+      if (state.hearts <= 0) {
+        triggerGameOver(reasonText);
+      }
+    }
+
+    function triggerGameOver(reasonText) {
+      state.status = 'gameover';
+      bgVideo.pause();
+      clearInterval(state.fallbackTimer);
+      actionCueBox.classList.add('hidden');
+
+      const curTime = getCurrentVideoTime();
+      document.getElementById('gameover-reason').textContent =
+        reasonText || 'সঠিক সময়ে বাটন চাপতে না পারায় ৩টি হার্টই শেষ হয়ে গেছে!';
+      document.getElementById('gameover-time').textContent =
+        `${formatTime(curTime)} / ${formatTime(getTotalDuration())}`;
+
+      gameoverOverlay.classList.remove('hidden');
+
+      // Auto-restart from 0:00 after 2 seconds
+      state.autoRestartCountdown = 2;
+      const autoTextEl = document.getElementById('auto-restart-text');
+      autoTextEl.textContent = `${state.autoRestartCountdown} সেকেন্ডের মধ্যে প্রথম থেকে শুরু হচ্ছে...`;
+
+      clearInterval(state.autoRestartTimer);
+      state.autoRestartTimer = setInterval(() => {
+        state.autoRestartCountdown -= 1;
+        if (state.autoRestartCountdown > 0) {
+          autoTextEl.textContent = `${state.autoRestartCountdown} সেকেন্ডের মধ্যে প্রথম থেকে শুরু হচ্ছে...`;
+        } else {
+          clearInterval(state.autoRestartTimer);
+          startGame();
+        }
+      }, 1000);
+    }
+
+    function triggerVictory() {
+      if (state.status !== 'playing') return;
+      state.status = 'victory';
+      bgVideo.pause();
+      clearInterval(state.fallbackTimer);
+      actionCueBox.classList.add('hidden');
+      sfx.playVictory();
+
+      let heartsStr = '';
+      for (let i = 0; i < state.hearts; i++) heartsStr += '❤️';
+      document.getElementById('victory-hearts').textContent = heartsStr || '❤️';
+      document.getElementById('victory-score').textContent = state.score;
+
+      victoryOverlay.classList.remove('hidden');
+    }
+
+    bgVideo.addEventListener('ended', () => {
+      if (state.status === 'playing') {
+        triggerVictory();
+      }
+    });
+
+    function triggerVideoMotionEffect(actionType) {
+      bgVideo.classList.remove('video-boost-effect', 'video-turn-left', 'video-turn-right');
+      void bgVideo.offsetWidth;
+      if (actionType === 'speed') {
+        bgVideo.classList.add('video-boost-effect');
+      } else if (actionType === 'left') {
+        bgVideo.classList.add('video-turn-left');
+      } else if (actionType === 'right') {
+        bgVideo.classList.add('video-turn-right');
+      }
+      setTimeout(() => {
+        bgVideo.classList.remove('video-boost-effect', 'video-turn-left', 'video-turn-right');
+      }, 300);
+    }
+
+    function handlePlayerInput(actionType) {
+      sfx.init();
+      if (state.status !== 'playing') return;
+
+      triggerVideoMotionEffect(actionType);
+
+      if (actionType === 'speed') {
+        sfx.playBoost();
+      } else {
+        sfx.playSteer();
+      }
+
+      const currentSeg = TRACK_TIMELINE[state.currentSegmentIndex];
+      if (!currentSeg) return;
+
+      if (currentSeg.action === 'pause') {
+        showToast('✋ এখন বিশ্রাম! বাটন চাপার প্রয়োজন নেই', 'warn');
+        return;
+      }
+
+      if (!state.segmentCompleted && !state.segmentFailed) {
+        if (actionType === currentSeg.action) {
+          state.segmentCompleted = true;
+          state.score += 100;
+          scoreDisplay.textContent = state.score;
+          sfx.playSuccess();
+
+          const successLabel =
+            actionType === 'speed' ? '⚡ দারুণ গতি!' :
+            actionType === 'left' ? '◀ সঠিক বাম মোড়!' :
+            '▶ সঠিক ডান মোড়!';
+          showToast(`${successLabel} (+১০০)`, 'success');
+
+          actionCueBox.classList.remove('border-amber-400/90');
+          actionCueBox.classList.add('border-emerald-400');
+          cueBadge.textContent = 'সঠিক!';
+          cueBadge.className = 'text-[11px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 mb-0.5';
+        } else {
+          state.segmentFailed = true;
+          const expectedName =
+            currentSeg.action === 'speed' ? 'গতি' :
+            currentSeg.action === 'left' ? 'বাম' : 'ডান';
+          loseOneHeart(`ভুল বাটন! এখন '${expectedName}' চাপার সময় ছিল`);
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 7. ভিডিও টাইম সিঙ্ক্রোনাইজেশন লুপ (Sync Loop with video.currentTime)
+     * ============================================================================
+     */
+    function syncLoop() {
+      if (state.status === 'playing') {
+        const curTime = getCurrentVideoTime();
+        const totalDur = getTotalDuration();
+
+        timerDisplay.textContent = `${formatTime(curTime)} / ${formatTime(totalDur)}`;
+        timelineProgress.style.width = `${Math.min(100, (curTime / totalDur) * 100)}%`;
+
+        if (curTime >= totalDur - 0.15) {
+          triggerVictory();
+        } else {
+          const segIdx = TRACK_TIMELINE.findIndex(
+            seg => curTime >= seg.start && curTime < seg.end
+          );
+
+          if (segIdx !== -1 && segIdx !== state.currentSegmentIndex) {
+            // Check if player missed the previous segment's required action
+            if (state.currentSegmentIndex !== -1) {
+              const prevSeg = TRACK_TIMELINE[state.currentSegmentIndex];
+              if (
+                prevSeg.action !== 'pause' &&
+                !state.segmentCompleted &&
+                !state.segmentFailed
+              ) {
+                const missedLabel =
+                  prevSeg.action === 'speed' ? 'গতি দেননি' :
+                  prevSeg.action === 'left' ? 'বামে ঘোরেননি' :
+                  'ডানে ঘোরেননি';
+                loseOneHeart(missedLabel);
+              }
+            }
+
+            if (state.status === 'playing') {
+              state.currentSegmentIndex = segIdx;
+              state.segmentCompleted = false;
+              state.segmentFailed = false;
+
+              const newSeg = TRACK_TIMELINE[segIdx];
+              phaseSubtitle.textContent = newSeg.desc;
+
+              actionCueBox.classList.remove('hidden', 'border-emerald-400', 'border-slate-400');
+              actionCueBox.classList.add('flex');
+
+              if (newSeg.action === 'pause') {
+                actionCueBox.classList.add('border-slate-400');
+                cueBadge.textContent = '০:১১ - ০:১৫ বিরতি';
+                cueBadge.className = 'text-[11px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200 mb-0.5';
+                cueMainText.textContent = '✋ হাত নেড়ে বিশ্রাম';
+              } else {
+                actionCueBox.classList.add('border-amber-400/90');
+                cueBadge.textContent = 'এখনই চাপুন!';
+                cueBadge.className = 'text-[11px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-300 mb-0.5';
+                cueMainText.textContent = newSeg.label;
+              }
+            }
+          }
+
+          const currentSeg = TRACK_TIMELINE[state.currentSegmentIndex];
+          if (currentSeg && state.status === 'playing') {
+            const segDuration = currentSeg.end - currentSeg.start;
+            const segProgress = (curTime - currentSeg.start) / segDuration;
+            const remainingPct = Math.max(0, (1 - segProgress) * 100);
+            cueTimerBar.style.width = `${remainingPct}%`;
+          }
+        }
+      }
+
+      requestAnimationFrame(syncLoop);
+    }
+
+    /**
+     * ============================================================================
+     * 8. ইভেন্ট লিসেনার (Touch, Click & Keyboard Controls)
+     * ============================================================================
+     */
+    const btnLeft = document.getElementById('btn-left');
+    const btnSpeed = document.getElementById('btn-speed');
+    const btnRight = document.getElementById('btn-right');
+
+    function bindControlButton(btn, action) {
+      const trigger = (e) => {
+        e.preventDefault();
+        btn.classList.add('active-key');
+        handlePlayerInput(action);
+        setTimeout(() => btn.classList.remove('active-key'), 140);
+      };
+      btn.addEventListener('pointerdown', trigger);
+    }
+
+    bindControlButton(btnLeft, 'left');
+    bindControlButton(btnSpeed, 'speed');
+    bindControlButton(btnRight, 'right');
+
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        btnLeft.classList.add('active-key');
+        handlePlayerInput('left');
+      } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+        btnSpeed.classList.add('active-key');
+        handlePlayerInput('speed');
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        btnRight.classList.add('active-key');
+        handlePlayerInput('right');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        btnLeft.classList.remove('active-key');
+      } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+        btnSpeed.classList.remove('active-key');
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        btnRight.classList.remove('active-key');
+      }
+    });
+
+    document.getElementById('start-game-btn').addEventListener('click', startGame);
+    document.getElementById('restart-now-btn').addEventListener('click', startGame);
+    document.getElementById('play-again-btn').addEventListener('click', startGame);
+
+    document.getElementById('mute-btn').addEventListener('click', (e) => {
+      sfx.muted = !sfx.muted;
+      bgVideo.muted = sfx.muted;
+      e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+    });
+
+    document.getElementById('analysis-btn').addEventListener('click', () => {
+      analysisModal.classList.remove('hidden');
+    });
+
+    document.getElementById('close-analysis-btn').addEventListener('click', () => {
+      analysisModal.classList.add('hidden');
+    });
+
+    window.onload = function () {
+      buildTimelineUI();
+      requestAnimationFrame(syncLoop);
+    };
+  </script>
+</body>
+</html>
